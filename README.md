@@ -118,8 +118,12 @@ pnpm dev
 ```bash
 pnpm lint
 pnpm typecheck
+pnpm exec playwright install --only-shell chromium
+pnpm test
 pnpm build
 pnpm build:playground
 ```
 
 `pnpm pack` 自动构建 JavaScript、CSS 和类型声明，并生成可安装的归档。正式版本的[发布工作流](.github/workflows/release.yml)同步更新在线 Playground
+
+组件测试放在对应组件的 `__tests__` 下。`*.test.ts` 使用 Vue Test Utils 和 happy-dom 检查交互与事件；依赖实际排版、字重或颜色合成的断言放在 `*.browser.test.ts`，使用 Chromium 加载组件样式和主题
