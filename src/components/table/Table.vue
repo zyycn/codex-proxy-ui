@@ -232,9 +232,11 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
         class="min-h-0 flex-1 [--z-scrollbar-track-inset-block-start:calc(var(--table-header-height)+0.25rem)]"
         :always-visible="scrollbarAlwaysVisible"
         :inert="loading || undefined"
+        height="auto"
         horizontal
         @scroll="handleTableScroll"
       >
+        <!-- 首末列使用对称留白，并容纳覆盖式滚动条，显隐时不跳动 -->
         <table ref="table" class="table-fixed border-separate border-spacing-0 text-left" :style="resolvedTableStyle">
           <colgroup>
             <col v-for="column in computedColumns" :key="column.key" :style="columnStyle(column, computedColumns)">
@@ -248,8 +250,8 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                 :class="[
                   column.paddingClass ?? cellPaddingClass,
                   alignClass(column),
-                  columnIndex === 0 ? 'rounded-l-z' : undefined,
-                  columnIndex === computedColumns.length - 1 ? 'rounded-r-z' : undefined,
+                  columnIndex === 0 ? 'rounded-l-z pl-3.5' : undefined,
+                  columnIndex === computedColumns.length - 1 ? 'rounded-r-z pr-3.5' : undefined,
                   column.sticky && 'bg-(--z-table-header-bg)',
                   stickyClass(column, true),
                 ]"
@@ -268,7 +270,7 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                     <span class="truncate">
                       <slot :name="`header-${column.key}`" :column="column">{{ column.label }}</slot>
                     </span>
-                    <span class="inline-flex shrink-0 -translate-y-px flex-col gap-px" aria-hidden="true">
+                    <span class="inline-flex shrink-0 flex-col gap-px" aria-hidden="true">
                       <Triangle
                         class="size-1.25 fill-current"
                         :class="[
@@ -308,8 +310,8 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                     column.contentClass,
                     alignClass(column),
                     index === 0 ? firstRowTopGapClass : undefined,
-                    columnIndex === 0 ? 'rounded-l-z' : undefined,
-                    columnIndex === computedColumns.length - 1 ? 'rounded-r-z' : undefined,
+                    columnIndex === 0 ? 'rounded-l-z pl-3.5' : undefined,
+                    columnIndex === computedColumns.length - 1 ? 'rounded-r-z pr-3.5' : undefined,
                     stickyClass(column),
                     rowBackgroundClass(row, index),
                   ]"
