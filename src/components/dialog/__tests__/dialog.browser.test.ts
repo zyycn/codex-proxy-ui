@@ -2,12 +2,47 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import { applyTheme, createTheme } from '../../../theme'
 import Button from '../../button/Button.vue'
 import Popover from '../../popover/Popover.vue'
 import Scrollbar from '../../scrollbar/Scrollbar.vue'
 import Select from '../../select/Select.vue'
 import Dialog from '../Dialog.vue'
 import '../../../styles/index.css'
+
+it('柔光遮罩的底色和模糊与弹窗面板同步进出', async () => {
+  applyTheme(document.documentElement, createTheme({ preset: 'soft' }))
+  const dialog = mount(Dialog, {
+    attachTo: document.body,
+    props: { title: 'Settings', modelValue: true },
+    global: { stubs: { transition: false } },
+  })
+  await dialog.vm.$nextTick()
+  const panel = page.getByRole('dialog').element()
+  const overlay = panel.parentElement!
+  for (const event of ['opened', 'closed']) {
+    if (event === 'closed')
+      await dialog.setProps({ modelValue: false })
+
+    const transitions = await new Promise<CSSTransition[]>((resolve) => {
+      function onRun(e: TransitionEvent) {
+        if (e.target !== overlay)
+          return
+        overlay.removeEventListener('transitionrun', onRun)
+        resolve([...overlay.getAnimations(), ...panel.getAnimations()].filter(animation => animation instanceof CSSTransition))
+      }
+      overlay.addEventListener('transitionrun', onRun)
+    })
+    await Promise.all(transitions.map(animation => animation.ready))
+    expect(transitions.map(animation => animation.transitionProperty).sort()).toEqual(['backdrop-filter', 'background-color', 'opacity', 'transform'])
+    const [first] = transitions
+    for (const animation of transitions) {
+      expect(animation.startTime).toBe(first!.startTime)
+      expect(animation.effect?.getTiming()).toMatchObject({ duration: 200, delay: 0, easing: first!.effect?.getTiming().easing })
+    }
+    await expect.poll(() => dialog.emitted(event)?.length).toBe(1)
+  }
+})
 
 it.each([[960, 720], [375, 320]])('keeps custom scroll content inside the dialog at %s × %s', async (width, height) => {
   await page.viewport(width, height)

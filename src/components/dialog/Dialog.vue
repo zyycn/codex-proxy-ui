@@ -202,7 +202,7 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
         v-if="rendered"
         v-show="visible"
         :inert="!visible"
-        class="fixed inset-0 z-50 grid grid-cols-1 place-items-center overflow-hidden p-3 sm:p-6"
+        class="fixed inset-0 z-50 grid grid-cols-1 place-items-center overflow-hidden bg-z-bg-mask p-3 backdrop-filter-(--z-modal-mask-filter) sm:p-6 [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none"
         role="presentation"
         :class="fullscreen ? 'p-0!' : undefined"
         @keydown="handleKeydown"
@@ -212,7 +212,7 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
           tabindex="-1"
           :aria-label="locale.dialog.close"
           :disabled="!closeOnClickModal || closing"
-          class="absolute inset-0 cursor-default border-0 bg-z-bg-mask p-0 backdrop-filter-(--z-modal-mask-filter) [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none"
+          class="absolute inset-0 cursor-default border-0 bg-transparent p-0"
           @click="closeDialog"
         />
         <section
@@ -305,9 +305,12 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
 </template>
 
 <style scoped>
+/* 外层透明度会阻断子元素对页面的背景采样，遮罩直接过渡底色和模糊 */
 .z-modal-enter-active,
 .z-modal-leave-active {
-  transition: opacity var(--z-motion-base) var(--z-ease-enter);
+  transition-property: background-color, backdrop-filter;
+  transition-duration: var(--z-motion-base);
+  transition-timing-function: var(--z-ease-enter);
 }
 
 .z-modal-leave-active {
@@ -316,13 +319,15 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
 
 .z-modal-enter-active .z-modal-panel,
 .z-modal-leave-active .z-modal-panel {
-  transition: inherit;
   transition-property: opacity, transform;
+  transition-duration: inherit;
+  transition-timing-function: inherit;
 }
 
 .z-modal-enter-from,
 .z-modal-leave-to {
-  opacity: 0;
+  background-color: transparent;
+  backdrop-filter: none;
 }
 
 .z-modal-enter-from .z-modal-panel {
