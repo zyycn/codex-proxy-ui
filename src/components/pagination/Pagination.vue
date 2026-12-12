@@ -111,9 +111,9 @@ const pageSizeClasses = {
 function paginationPageClass(page: number) {
   return [
     pageSizeClasses[componentSize.value],
-    'inline-flex shrink-0 items-center justify-center rounded-z border-0 px-2 font-bold leading-none whitespace-nowrap transition-colors duration-150 outline-none',
+    'inline-flex shrink-0 items-center justify-center rounded-z border-0 px-2 font-bold leading-none whitespace-nowrap transition-colors duration-z-fast ease-z-standard outline-none',
     page === currentPage.value
-      ? 'cursor-default bg-(--z-button-primary-bg) text-(--z-button-primary-color)'
+      ? 'cursor-default bg-(--z-pagination-active-bg) text-(--z-pagination-active-color)'
       : 'cursor-pointer bg-z-fill-quaternary text-z-text hover:bg-z-bg-text-hover focus-visible:ring-2 focus-visible:ring-z-control-outline focus-visible:ring-offset-2 focus-visible:ring-offset-z-bg-container',
   ]
 }

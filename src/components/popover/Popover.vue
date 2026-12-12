@@ -64,7 +64,7 @@ const tooltipScrollTarget = computed(() => props.role === 'tooltip' && (open.val
 const popoverClasses = computed(() => [
   'fixed z-50 overflow-visible rounded-z-lg border-0 bg-z-bg-elevated font-sans text-left text-z leading-relaxed text-z-text shadow-z-popover',
   props.animatePosition
-    ? 'transition-[left,top] duration-150 ease-out motion-reduce:transition-none'
+    ? 'transition-[left,top] duration-z-base ease-z-enter'
     : undefined,
 ])
 const popoverArrowSurfaceClass = computed(() => {
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
             :class="[
               popoverArrowSurfaceClass,
               props.animatePosition
-                ? 'transition-[left,top] duration-150 ease-out motion-reduce:transition-none'
+                ? 'transition-[left,top] duration-z-base ease-z-enter'
                 : undefined,
             ]"
             :style="popoverArrowStyle"

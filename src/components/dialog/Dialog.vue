@@ -212,12 +212,12 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
           tabindex="-1"
           :aria-label="locale.dialog.close"
           :disabled="!closeOnClickModal || closing"
-          class="absolute inset-0 cursor-default border-0 bg-z-bg-mask p-0"
+          class="absolute inset-0 cursor-default border-0 bg-z-bg-mask p-0 backdrop-filter-(--z-modal-mask-filter) [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none"
           @click="closeDialog"
         />
         <section
           ref="panel"
-          class="z-modal-panel relative grid max-h-[calc(100dvh-1.5rem)] w-full min-w-0 overflow-hidden rounded-z-card bg-z-modal-bg shadow-z sm:max-h-[calc(100dvh-3rem)]"
+          class="z-modal-panel relative grid max-h-[calc(100dvh-1.5rem)] w-full min-w-0 overflow-hidden rounded-z-modal bg-z-modal-bg shadow-z-modal sm:max-h-[calc(100dvh-3rem)]"
           :class="[
             fullscreen ? 'h-full max-h-none! rounded-none!' : undefined,
             $slots.default ? 'grid-rows-[auto_minmax(0,1fr)_auto]' : 'grid-rows-[auto_auto]',
@@ -307,14 +307,17 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
 <style scoped>
 .z-modal-enter-active,
 .z-modal-leave-active {
-  transition: opacity 180ms ease;
+  transition: opacity var(--z-motion-base) var(--z-ease-enter);
+}
+
+.z-modal-leave-active {
+  transition-timing-function: var(--z-ease-leave);
 }
 
 .z-modal-enter-active .z-modal-panel,
 .z-modal-leave-active .z-modal-panel {
-  transition:
-    opacity 180ms ease,
-    transform 180ms ease;
+  transition: inherit;
+  transition-property: opacity, transform;
 }
 
 .z-modal-enter-from,
@@ -340,14 +343,5 @@ defineExpose({ focus: () => panel.value?.focus(), close: closeDialog })
 
 .z-modal-panel--dragging .z-modal-header {
   cursor: grabbing;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .z-modal-enter-active,
-  .z-modal-leave-active,
-  .z-modal-enter-active .z-modal-panel,
-  .z-modal-leave-active .z-modal-panel {
-    transition: none;
-  }
 }
 </style>

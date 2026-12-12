@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { SidebarItem } from '../types'
 import { usePreferredReducedMotion, useTimeoutFn } from '@vueuse/core'
-import { gsap } from 'gsap'
-import { computed, onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import Scrollbar from '../../scrollbar/Scrollbar.vue'
 import SidebarEntry from './SidebarEntry.vue'
 
@@ -21,41 +20,11 @@ const emit = defineEmits<{
 const activeIndex = shallowRef(props.defaultActive)
 const openedMenus = shallowRef([...props.defaultOpeneds])
 const submenuId = useId()
-const navigation = useTemplateRef<HTMLElement>('navigation')
 const preferredMotion = usePreferredReducedMotion()
-let labelMotion: gsap.core.Tween | undefined
 const feedbackMuted = shallowRef(false)
 const { start: restoreFeedback } = useTimeoutFn(() => {
   feedbackMuted.value = false
 }, 300, { immediate: false })
-
-function animateLabels(collapsed: boolean) {
-  labelMotion?.kill()
-  labelMotion = undefined
-  const labels = navigation.value?.querySelectorAll<HTMLElement>('[data-sidebar-label]')
-  if (!labels?.length)
-    return
-
-  const state = { opacity: collapsed ? 0 : 1, x: collapsed ? -6 : 0 }
-  if (preferredMotion.value === 'reduce') {
-    gsap.set(labels, state)
-    return
-  }
-
-  // 逐帧更新目标值并保留文字的 CSS 过渡，形成错开显现的柔和拖尾
-  labelMotion = gsap.to(labels, {
-    ...state,
-    duration: collapsed ? 0.16 : 0.2,
-    ease: collapsed ? 'power2.in' : 'power3.out',
-    stagger: collapsed ? 0 : 0.018,
-    overwrite: true,
-    onComplete: () => { labelMotion = undefined },
-  })
-}
-
-onMounted(() => animateLabels(props.collapse))
-watch([() => props.collapse, preferredMotion], ([collapsed]) => animateLabels(collapsed))
-onBeforeUnmount(() => labelMotion?.kill())
 
 function isExpanded(item: SidebarItem) {
   return !props.collapse && openedMenus.value.includes(item.index)
@@ -120,9 +89,11 @@ function close(index: string) {
 }
 
 function select(index: string) {
+  if (preferredMotion.value !== 'reduce' && index !== activeIndex.value) {
+    feedbackMuted.value = true
+    restoreFeedback()
+  }
   activeIndex.value = index
-  feedbackMuted.value = true
-  restoreFeedback()
   emit('select', index, indexPath(index))
 }
 
@@ -148,10 +119,10 @@ defineExpose({ open, close, updateActiveIndex })
   <Scrollbar class="my-6 w-full flex-1">
     <div class="px-4">
       <!-- 焦点环位于按钮内侧，避免被滚动区和折叠边界裁切 -->
-      <nav ref="navigation" class="relative grid gap-3" :class="collapse ? 'mx-auto w-11.5' : 'w-full'" :aria-label="navigationLabel">
+      <nav class="relative grid gap-3" :class="collapse ? 'mx-auto w-11.5' : 'w-full'" :aria-label="navigationLabel">
         <span
           v-if="indicatorStyle"
-          class="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-z bg-z-menu-item-selected-bg bg-(image:--z-menu-item-selected-bg-image) shadow-z-menu-item-selected transition-[transform,width,height] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          class="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-z bg-z-menu-item-selected-bg bg-(image:--z-menu-item-selected-bg-image) shadow-z-menu-item-selected transition-[transform,width,height] duration-z-slow ease-z-enter"
           :style="indicatorStyle"
           aria-hidden="true"
         >
@@ -171,7 +142,7 @@ defineExpose({ open, close, updateActiveIndex })
           <div
             v-if="item.children?.length"
             :id="`${submenuId}-${index}`"
-            class="grid transition-[grid-template-rows] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            class="grid transition-[grid-template-rows] duration-z-slow ease-z-enter"
             :class="isExpanded(item) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
             :inert="!isExpanded(item)"
             :aria-hidden="!isExpanded(item) || undefined"
@@ -203,7 +174,7 @@ defineExpose({ open, close, updateActiveIndex })
 <style scoped>
 .sidebar-signal {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--z-color-info) 9%, transparent), transparent);
-  animation: sidebar-signal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sidebar-signal var(--z-motion-slow) var(--z-ease-enter) both;
 }
 
 @keyframes sidebar-signal {

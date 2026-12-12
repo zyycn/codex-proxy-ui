@@ -166,14 +166,14 @@ async function handleKeydown(event: KeyboardEvent, index: number) {
   >
     <span
       v-if="indicatorStyle && activeIndex >= 0"
-      class="pointer-events-none absolute inset-y-0.75 left-0 rounded-z bg-z-bg-container shadow-z-tertiary transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+      class="pointer-events-none absolute inset-y-0.75 left-0 rounded-z bg-z-segmented-selected shadow-z-segmented-selected transition-[transform,width] duration-z-base ease-z-enter"
       :style="indicatorStyle"
     />
     <button
       v-for="(option, index) in options"
       :key="option.value"
       ref="option"
-      class="relative z-10 inline-flex touch-manipulation items-center justify-center gap-1.5 rounded-z border-0 bg-transparent leading-none font-emphasis outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-z-control-outline motion-reduce:transition-none"
+      class="relative z-10 inline-flex touch-manipulation items-center justify-center gap-1.5 rounded-z border-0 bg-transparent leading-none font-emphasis outline-none transition-colors duration-z-fast ease-z-standard focus-visible:ring-2 focus-visible:ring-z-control-outline"
       :class="[
         optionClasses[componentSize],
         model === option.value ? 'text-z-text' : 'text-z-text-secondary hover:text-z-text',

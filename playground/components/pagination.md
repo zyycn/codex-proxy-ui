@@ -8,7 +8,7 @@ import PaginationDemo from '../examples/PaginationDemo.vue'
 
 ## 基础用法
 
-绑定 `current-page` 和 `page-size`，通过 `total` 设置总条数。
+通过 `total` 设置总条数，使用 `v-model:current-page` 和 `v-model:page-size` 绑定页码和每页条数
 
 <DemoExample wide>
 
@@ -47,6 +47,6 @@ import PaginationDemo from '../examples/PaginationDemo.vue'
 | `current-change`     | 用户切换页码     | `page: number` |
 | `size-change`        | 用户调整每页条数 | `size: number` |
 
-条数变化不隐式重置页码、不请求数据，调用方需要重置时在 `size-change` 中处理
+改变每页条数时，分页组件会保留当前页码。若需回到第一页，在 `size-change` 中将页码设为 `1`，再加载对应的数据
 
-超出总页数的模型只限制显示与操作范围，程序更新不产生用户事件。总条数按非负整数显示，缺失、非数值或非有限值按 `0` 处理；没有数据时显示第 1 页。组件不提供自定义插槽
+直接修改绑定值不会触发 `current-change` 或 `size-change`。页码超出范围时，组件只限制显示和操作范围。总条数按非负整数显示，缺失、非数值或非有限值按 `0` 处理。没有数据时显示第 1 页
