@@ -10,6 +10,8 @@ import PaginationDemo from '../examples/PaginationDemo.vue'
 
 通过 `total` 设置总条数，使用 `v-model:current-page` 和 `v-model:page-size` 绑定页码和每页条数
 
+宽度充足时最多显示 7 个页码。点击省略号可向前或向后跳 5 页，最多跳到首页或末页。窄容器按可用宽度减少页码，始终保留当前页和翻页按钮
+
 <DemoExample wide>
 
 <ClientOnly>
@@ -44,9 +46,11 @@ import PaginationDemo from '../examples/PaginationDemo.vue'
 | -------------------- | ---------------- | -------------- |
 | `update:currentPage` | 更新当前页码     | `page: number` |
 | `update:pageSize`    | 更新每页条数     | `size: number` |
-| `current-change`     | 用户切换页码     | `page: number` |
+| `current-change`     | 翻页或越界修正   | `page: number` |
 | `size-change`        | 用户调整每页条数 | `size: number` |
 
-改变每页条数时，分页组件会保留当前页码。若需回到第一页，在 `size-change` 中将页码设为 `1`，再加载对应的数据
+未传入页码或每页条数时，组件自行管理对应的值。传入后以父组件的值为准，单独监听 `current-change` 或 `size-change` 时也需回写对应的值。远程分页可在发起请求时立即更新页码，失败后恢复原页码
 
-直接修改绑定值不会触发 `current-change` 或 `size-change`。页码超出范围时，组件只限制显示和操作范围。总条数按非负整数显示，缺失、非数值或非有限值按 `0` 处理。没有数据时显示第 1 页
+总页数变化后，若当前页超过末页，组件会触发 `update:currentPage` 和 `current-change`，将页码修正到末页。调整每页条数时如需回到首页，可在 `size-change` 中同时将页码设为 `1`
+
+总条数按非负整数显示，缺失、非数值或非有限值按 `0` 处理。没有数据时显示第 1 页
