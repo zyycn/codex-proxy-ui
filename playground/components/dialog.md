@@ -47,6 +47,8 @@ import DialogDemo from '../examples/DialogDemo.vue'
 
 关闭按钮、遮罩、Escape 以及实例、header 或 footer 插槽的 `close()` 都经过 `before-close`，等待期间阻止重复关闭。调用方直接修改模型不经过回调
 
+弹窗内打开 Popover 或 Select 下拉菜单时，第一次按 Esc 只收起浮层。再次按 Esc 才按弹窗的 `close-on-press-escape` 设置处理
+
 ### 事件
 
 - 组件内发起关闭时，先触发 `close`，退场完成触发 `closed`，随后通过 `update:modelValue(false)` 回写模型
@@ -73,3 +75,5 @@ import DialogDemo from '../examples/DialogDemo.vue'
 `useModalFocus(panelRef, { isOpen, onEscape })` 提供焦点管理，可用于移动导航等自定义模态面板。打开前调用 `rememberFocus()`，挂载后调用 `focusInitial()`，将外层 `keydown` 交给 `handleKeydown`，退场完成后调用 `restoreFocus()`
 
 面板设置 `role="dialog"`、`aria-modal="true"`、可访问名称和 `tabindex="-1"`；调用方负责遮罩、背景 `inert` 与滚动锁。`onEscape` 返回 `false` 可阻止本层处理；Tab 在可聚焦控件之间循环，退场和卸载恢复来源焦点，并避免抢走后续弹窗的焦点
+
+当前控件被禁用或移除后，若焦点落到 `body` 且面板仍打开，焦点会回到面板。已移入其他控件或浮层的焦点保持不变

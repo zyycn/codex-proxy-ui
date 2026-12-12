@@ -2,7 +2,10 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import Button from '../../button/Button.vue'
+import Popover from '../../popover/Popover.vue'
 import Scrollbar from '../../scrollbar/Scrollbar.vue'
+import Select from '../../select/Select.vue'
 import Dialog from '../Dialog.vue'
 import '../../../styles/index.css'
 
@@ -97,6 +100,74 @@ it('traps keyboard focus while open and returns focus to the opener after Escape
   await userEvent.keyboard('{Escape}')
   await expect.element(opener).toHaveFocus()
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('按 Esc 先关闭帮助或下拉菜单，保留弹窗草稿并遵守弹窗关闭配置', async () => {
+  const dialog = mount(Dialog, {
+    attachTo: document.body,
+    props: { title: 'Edit', modelValue: true, destroyOnClose: true },
+    slots: {
+      default: () => [
+        h('input', { 'aria-label': 'Draft' }),
+        h(Popover, { trigger: 'hover-click' }, {
+          reference: () => h('button', 'Help'),
+          default: () => h('button', 'Details'),
+        }),
+        h(Select, { modelValue: 'one', options: [{ label: 'One', value: 'one' }] }),
+      ],
+    },
+    global: { stubs: { transition: false } },
+  })
+  const draft = page.getByRole('textbox', { name: 'Draft' })
+  const help = page.getByRole('button', { name: 'Help' })
+  const details = page.getByRole('button', { name: 'Details' })
+  await draft.fill('unsaved')
+  await help.click()
+  await expect.element(details).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(details).not.toBeInTheDocument()
+  await expect.element(draft).toHaveValue('unsaved')
+  await expect.element(help).toHaveFocus()
+
+  const select = page.getByRole('combobox')
+  await select.click()
+  await expect.element(select).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(select).toHaveAttribute('aria-expanded', 'false')
+  await dialog.setProps({ closeOnPressEscape: false })
+  await userEvent.keyboard('{Escape}')
+  await expect.element(draft).toHaveValue('unsaved')
+  await dialog.setProps({ closeOnPressEscape: true })
+  await userEvent.keyboard('{Escape}')
+  await expect.element(draft).not.toBeInTheDocument()
+})
+
+it.each(['loading', 'removed'])('保存按钮失焦后键盘仍在弹窗内操作 (%s)', async (state) => {
+  const busy = ref(false)
+  mount(Dialog, {
+    attachTo: document.body,
+    props: { title: 'Edit', modelValue: true, showClose: false, bodyScrollable: false },
+    slots: {
+      default: () => h('input', { 'aria-label': 'Draft', 'disabled': busy.value }),
+      footer: () => busy.value && state === 'removed'
+        ? null
+        : h(Button, { loading: busy.value, onClick: () => { busy.value = true } }, () => 'Save'),
+    },
+  })
+  const draft = page.getByRole('textbox', { name: 'Draft' })
+  const save = page.getByRole('button', { name: 'Save' })
+  await draft.fill('unsaved')
+  await userEvent.keyboard('{Tab}')
+  await expect.element(save).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByRole('dialog')).toHaveFocus()
+  busy.value = false
+  await expect.element(draft).toBeEnabled()
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await expect.element(save).toHaveFocus()
+  await userEvent.keyboard('{Tab}')
+  await expect.element(draft).toHaveFocus()
+  await expect.element(draft).toHaveValue('unsaved')
 })
 
 it('drags by the heading, clamps to the viewport and ignores drag in fullscreen mode', async () => {

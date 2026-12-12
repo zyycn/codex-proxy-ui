@@ -2,6 +2,7 @@
 import type { PopoverArrowSurfaceClass, PopoverPlacement, PopoverTrigger } from './types'
 import { onClickOutside, useEventListener } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useAttrs, useId, watch } from 'vue'
+import { useEscapeLayer } from '../../shared/utils/keyboard'
 import { usePopoverPosition } from './composables/usePopoverPosition'
 
 defineOptions({
@@ -192,15 +193,8 @@ useEventListener(popoverRef, ['mouseenter', 'focusin'], (event) => {
     handleHoverLeave()
 })
 useEventListener(popoverRef, ['mouseleave', 'focusout'], handleHoverLeave)
-useEventListener(viewportTarget, 'keydown', (event) => {
-  if (event instanceof KeyboardEvent && event.key === 'Escape') {
-    if (open.value) {
-      event.preventDefault()
-      event.stopPropagation()
-      closePopover()
-    }
-  }
-})
+const handleEscape = useEscapeLayer(() => open.value, closePopover)
+useEventListener(viewportTarget, 'keydown', handleEscape)
 watch(open, (visible, previous) => {
   if (visible) {
     previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
