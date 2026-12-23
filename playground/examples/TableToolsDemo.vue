@@ -52,7 +52,7 @@ function changeSort(next: TableSort | undefined) {
 </script>
 
 <template>
-  <div>
+  <div class="flex justify-end">
     <ZTableColumnSettings :options="columnOptions" @change="setColumnVisible" @reorder="setColumnOrder" @reset="resetColumns" />
   </div>
   <div class="h-88">

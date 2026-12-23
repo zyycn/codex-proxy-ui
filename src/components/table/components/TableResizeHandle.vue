@@ -23,7 +23,7 @@ const preview = computed(() => props.resize.preview.value?.key === props.column.
 </script>
 
 <template>
-  <span v-if="resize.editing.value" :class="[ns.e('ruler-value'), ns.is('active', preview !== undefined)]" aria-hidden="true">
+  <span :class="[ns.e('ruler-value'), ns.is('active', preview !== undefined)]" aria-hidden="true">
     {{ preview ?? width }}<span v-if="width >= 64" class="ms-0.5 text-z-xs font-normal opacity-70 @max-sm/table:hidden">px</span>
   </span>
   <!-- eslint-disable-next-line vue-a11y/no-static-element-interactions -- 可聚焦的纵向分隔符 -->
@@ -33,7 +33,7 @@ const preview = computed(() => props.resize.preview.value?.key === props.column.
     role="separator"
     aria-orientation="vertical"
     :aria-label="locale.table.resize(column.label ?? column.key)"
-    :aria-description="resize.editing.value ? locale.table.rulerHelp : undefined"
+    :aria-description="locale.table.rulerHelp"
     :aria-valuenow="preview ?? width"
     :aria-valuemin="column.minWidth ?? 30"
     tabindex="0"
@@ -48,7 +48,7 @@ const preview = computed(() => props.resize.preview.value?.key === props.column.
     @keydown="resize.keydown($event, column)"
   />
   <Popover
-    v-if="resize.editing.value && preview === undefined"
+    v-if="preview === undefined"
     virtual-triggering
     :virtual-ref="handle"
     trigger="hover"

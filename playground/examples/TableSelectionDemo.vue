@@ -45,7 +45,6 @@ const columns = defineTableColumns<typeof data[number]>([
     key: 'name',
     label: '任务',
     minWidth: 96,
-    resizable: true,
   },
   {
     key: 'count',
@@ -53,7 +52,6 @@ const columns = defineTableColumns<typeof data[number]>([
     kind: 'numeric',
     width: 84,
     minWidth: 72,
-    resizable: true,
   },
 ])
 </script>

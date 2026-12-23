@@ -1,3 +1,4 @@
+import type { TableColumnOption } from '../types'
 import { DOMWrapper, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -201,7 +202,7 @@ it('按列覆盖表格开关，展示格式化值，刷新时关闭', async () =
   await expect.poll(tip).toBeNull()
 })
 
-it('默认关闭调宽，开启底色分格后表头、数据和合计保持对齐', async () => {
+it('独立表格开启底色分格后仍无调宽手柄，表头、数据和合计保持对齐', async () => {
   applyTheme(document.documentElement, createTheme())
   const columns = [
     { key: 'selection', type: 'selection' as const, resizable: false },
@@ -229,16 +230,14 @@ it('默认关闭调宽，开启底色分格后表头、数据和合计保持对�
       ? { ...column, resizable: true }
       : column),
   })
-  expect(table.findAll('[role=separator]')).toHaveLength(1)
-  await table.get('[role=separator]').trigger('keydown', { key: 'ArrowRight' })
-  expect(table.emitted('headerDragend')?.[0]?.slice(0, 2)).toEqual([168, 160])
+  expect(table.find('[role=separator]').exists()).toBe(false)
   const cells = table.findAll('th, td').map(cell => cell.element)
   for (const cell of cells) {
     expect(getComputedStyle(cell).borderRightWidth).toBe('0px')
     expect(getComputedStyle(cell).boxShadow).toBe('none')
   }
   for (const row of table.findAll('tr')) {
-    expect(row.element.cells[1]!.offsetWidth).toBe(168)
+    expect(row.element.cells[1]!.offsetWidth).toBe(160)
     const end = getComputedStyle(row.element.cells[2]!)
     expect(end.paddingRight).toBe(getComputedStyle(table.get('th:last-child').element).paddingRight)
     expect(end.textAlign).toBe('right')
@@ -246,10 +245,10 @@ it('默认关闭调宽，开启底色分格后表头、数据和合计保持对�
   const body = getComputedStyle(table.get('tbody td:nth-child(2)').element)
   const plain = body.backgroundColor
   await table.setProps({ border: true })
-  expect(table.findAll('[role=separator]')).toHaveLength(2)
-  expect(table.get('table').element.getBoundingClientRect().width).toBe(48 + 168 + 84)
+  expect(table.find('[role=separator]').exists()).toBe(false)
+  expect(table.get('table').element.getBoundingClientRect().width).toBe(48 + 160 + 84)
   for (const row of table.findAll('tr'))
-    expect(row.element.cells[1]!.offsetWidth).toBe(168)
+    expect(row.element.cells[1]!.offsetWidth).toBe(160)
   for (const cell of table.findAll('thead th, tfoot td')) {
     const style = getComputedStyle(cell.element)
     expect(style.borderWidth).toBe('0px')
@@ -361,6 +360,23 @@ it('拖动列名停在底部按钮区或标题区时持续滚动列表，移回�
   settings.unmount()
 })
 
+function mountColumnSettings(options: TableColumnOption[]) {
+  const settings = mount(TableColumnSettings, {
+    attachTo: document.body,
+    props: { options },
+    global: {
+      stubs: { teleport: true },
+    },
+  })
+  const trigger = () => settings.get('.z-table-column-settings__trigger')
+  async function openRuler() {
+    await trigger().trigger('click')
+    await settings.get('.z-table-column-settings__resize').trigger('click')
+    await nextTick()
+  }
+  return { settings, trigger, openRuler }
+}
+
 it('标尺不撑高表格，只在完成后保存手动列宽，Esc 撤销本次调整', async ({ onTestFinished }) => {
   const storageKey = 'codex-proxy:table-column-widths:ruler-test'
   onTestFinished(() => localStorage.removeItem(storageKey))
@@ -385,13 +401,7 @@ it('标尺不撑高表格，只在完成后保存手动列宽，Esc 撤销本次
       width: 72,
     },
   ], 'ruler-test')
-  const settings = mount(TableColumnSettings, {
-    attachTo: document.body,
-    props: { options: columnOptions.value },
-    global: {
-      stubs: { teleport: true },
-    },
-  })
+  const { settings, trigger, openRuler } = mountColumnSettings(columnOptions.value)
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 400px' },
@@ -403,14 +413,10 @@ it('标尺不撑高表格，只在完成后保存手动列宽，Esc 撤销本次
       showSummary: true,
     },
   })
-  const trigger = () => settings.get('.z-table-column-settings__trigger')
   const widths = () => table.findAll('th').map(cell => cell.element.offsetWidth)
   const enter = async () => {
-    await trigger().trigger('click')
-    expect(settings.findAll('[role=listitem] [role=img]')).toHaveLength(1)
-    expect(settings.get('[data-column-key=actions] [role=img]').attributes('aria-label')).toBe('Fixed column position')
-    await settings.get('.z-table-column-settings__resize').trigger('click')
-    await nextTick()
+    await openRuler()
+    expect(table.find('thead [role=separator]').exists()).toBe(false)
     const handles = table.findAll('.z-table__ruler [role=separator]')
     expect(handles).toHaveLength(2)
     expect(document.activeElement).toBe(handles[0]!.element)
@@ -422,7 +428,11 @@ it('标尺不撑高表格，只在完成后保存手动列宽，Esc 撤销本次
   const height = table.element.getBoundingClientRect().height
   const sumBottom = () => table.get('.z-table__footer-cell').element.getBoundingClientRect().bottom
   const originalBottom = sumBottom()
-  await enter()
+  await trigger().trigger('click')
+  expect(settings.findAll('[role=listitem] [role=img]')).toHaveLength(1)
+  expect(settings.get('[data-column-key=actions] [role=img]').attributes('aria-label')).toBe('Fixed column position')
+  await settings.get('.z-table-column-settings__resize').trigger('click')
+  await nextTick()
   expect(table.findAll('tfoot tr')).toHaveLength(2)
   expect(table.element.getBoundingClientRect().height).toBe(height)
   const ruler = table.get('.z-table__ruler').element.getBoundingClientRect()
@@ -455,7 +465,13 @@ it('标尺不撑高表格，只在完成后保存手动列宽，Esc 撤销本次
   await userEvent.keyboard('{Enter}')
   await trigger().trigger('click')
   expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual({})
+  await enter()
+  await userEvent.keyboard('{ArrowRight}')
+  expect(widths()[0]).toBe(108)
   settings.unmount()
+  await nextTick()
+  expect(widths()[0]).toBe(100)
+  expect(table.find('[role=separator]').exists()).toBe(false)
   table.unmount()
 })
 
@@ -522,7 +538,11 @@ it('列宽按表格和列标识恢复，显隐和换序不丢失，恢复默认�
   prefs.setColumnVisible('name', true)
   await table.setProps({ columns: prefs.visibleColumns.value })
   await expect.poll(widths).toEqual([90, 100, 112, 72])
-  await table.findAll('[role=separator]')[2]!.trigger('keydown', { key: 'ArrowRight' })
+  expect(table.find('[role=separator]').exists()).toBe(false)
+  const { openRuler, trigger } = mountColumnSettings(prefs.columnOptions.value)
+  await openRuler()
+  await table.findAll('.z-table__ruler [role=separator]')[2]!.trigger('keydown', { key: 'ArrowRight' })
+  await trigger().trigger('click')
   expect(widths()).toEqual([90, 100, 120, 72])
   // 仅宽度偏好更新时，之前拖动临时锁定的左侧列也应释放。
   prefs.resetColumns()
@@ -543,13 +563,7 @@ it('纵向滚动条避开末列刻度，退出标尺后恢复原来的高度', a
       resizable: true,
     },
   ], 'ruler-scrollbar-test')
-  const settings = mount(TableColumnSettings, {
-    attachTo: document.body,
-    props: { options: columnOptions.value },
-    global: {
-      stubs: { teleport: true },
-    },
-  })
+  const { settings, openRuler } = mountColumnSettings(columnOptions.value)
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 400px; height: 200px' },
@@ -562,9 +576,7 @@ it('纵向滚动条避开末列刻度，退出标尺后恢复原来的高度', a
   const track = () => table.get('.z-scrollbar__track--vertical')
   await expect.poll(() => track().isVisible()).toBe(true)
   const height = track().element.getBoundingClientRect().height
-  await settings.get('.z-table-column-settings__trigger').trigger('click')
-  await settings.get('.z-table-column-settings__resize').trigger('click')
-  await nextTick()
+  await openRuler()
   const handle = table.get('.z-table__ruler [role=separator]').element
   const rect = handle.getBoundingClientRect()
   expect(track().element.getBoundingClientRect().bottom).toBeLessThanOrEqual(rect.top)
@@ -579,7 +591,7 @@ it('纵向滚动条避开末列刻度，退出标尺后恢复原来的高度', a
   table.unmount()
 })
 
-it('悬停时只标出当前列的两端，移到调宽手柄时加深右端，离开表头后收起', async () => {
+it('悬停可排序表头时不显示调宽标记，双击空白不改变列宽', async () => {
   const table = mount(Table, {
     attachTo: document.body,
     props: {
@@ -598,45 +610,35 @@ it('悬停时只标出当前列的两端，移到调宽手柄时加深右端，�
       ],
     },
   })
-  const headers = table.findAll('th')
-  const hints = () => headers.map(header => [
-    Number(getComputedStyle(header.element, '::before').opacity),
-    Number(getComputedStyle(header.get('[role=separator]').element, '::after').opacity),
-  ])
-  await userEvent.hover(table.get('th button').element)
-  await expect.poll(hints).toEqual([
-    [0, 0],
-    [0.5, 0.5],
-  ])
-  await userEvent.hover(table.get('th:last-child [role=separator]').element)
-  await expect.poll(hints).toEqual([
-    [0, 0],
-    [0.5, 1],
-  ])
-  await userEvent.hover(table.get('tbody td').element)
-  await expect.poll(hints).toEqual([
-    [0, 0],
-    [0, 0],
-  ])
+  const header = table.get<HTMLTableCellElement>('th:last-child')
+  await userEvent.hover(header.get('button').element)
+  expect(getComputedStyle(header.element, '::before').content).toBe('none')
+  expect(table.find('[role=separator]').exists()).toBe(false)
+  expect(table.find('.z-table__resize-guide').exists()).toBe(false)
+  await header.trigger('dblclick')
+  expect(header.element.offsetWidth).toBe(100)
+  expect(table.emitted('headerDragend')).toBeUndefined()
 })
 
 it('拖动时只移动参考线，取消保留原宽，松手后各行同步过渡至列宽下限', async () => {
   applyTheme(document.documentElement, createTheme())
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'cost', kind: 'numeric', size: 'md' },
+    {
+      key: 'latency',
+      label: 'Latency',
+      kind: 'numeric',
+      size: 'xl',
+      minWidth: 96,
+      resizable: true,
+    },
+    { key: 'speed', kind: 'numeric', minWidth: 104 },
+  ], 'ruler-guide')
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 400px; height: 240px' },
     props: {
-      columns: [
-        { key: 'cost', kind: 'numeric', size: 'md' },
-        {
-          key: 'latency',
-          kind: 'numeric',
-          size: 'xl',
-          minWidth: 96,
-          resizable: true,
-        },
-        { key: 'speed', kind: 'numeric', minWidth: 104 },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 1, cost: 5 },
       ],
@@ -647,49 +649,58 @@ it('拖动时只移动参考线，取消保留原宽，松手后各行同步过�
       ]),
     },
   })
-  const handle = table.get<HTMLElement>('[role=separator]').element
+  const { openRuler } = mountColumnSettings(columnOptions.value)
+  async function openHandle() {
+    await openRuler()
+    const element = table.get<HTMLElement>('[role=separator]').element
+    // 合成事件没有浏览器分配的活动指针。
+    vi.spyOn(element, 'setPointerCapture').mockImplementation(() => {})
+    return element
+  }
+  let handle = await openHandle()
   const header = table.get<HTMLTableCellElement>('th:nth-child(2)').element
-  const guide = table.get<HTMLElement>('.z-table__resize-guide').element
+  const guide = () => table.get<HTMLElement>('.z-table__resize-guide').element
   const cell = table.get<HTMLTableCellElement>('td:nth-child(2)').element
   const edge = header.getBoundingClientRect().right
-  const y = header.getBoundingClientRect().top + header.offsetHeight / 2
+  const y = handle.getBoundingClientRect().top + handle.offsetHeight / 2
   for (const x of [edge - 4, edge, edge + 4])
     expect(document.elementFromPoint(x, y)).toBe(handle)
-  // 合成事件没有浏览器分配的活动指针。
-  vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {})
   async function pointer(type: string, delta = 0) {
     handle.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: edge - 3 + delta }))
     await nextTick()
   }
   await pointer('pointerdown')
   await pointer('pointermove', -32)
-  expect(guide.getBoundingClientRect().left).toBeCloseTo(edge - 32)
-  expect(guide.getBoundingClientRect().bottom).toBeCloseTo(cell.getBoundingClientRect().bottom)
+  expect(guide().getBoundingClientRect().left).toBeCloseTo(edge - 32)
+  expect(guide().getBoundingClientRect().bottom).toBeCloseTo(table.get('tfoot').element.getBoundingClientRect().bottom)
+  expect(handle.getAttribute('aria-valuenow')).toBe('152')
   expect(header.offsetWidth).toBe(184)
   expect(cell.offsetWidth).toBe(184)
   await pointer('pointercancel')
-  expect(guide.getClientRects()).toHaveLength(0)
+  expect(guide().getClientRects()).toHaveLength(0)
   expect(cell.offsetWidth).toBe(184)
   await table.setProps({ showSummary: true })
   await pointer('pointerdown')
-  expect(guide.getBoundingClientRect().bottom).toBeCloseTo(table.get('tfoot').element.getBoundingClientRect().bottom)
+  expect(guide().getBoundingClientRect().bottom).toBeCloseTo(table.get('tfoot').element.getBoundingClientRect().bottom)
   await pointer('pointermove', -32)
-  await table.get('[role=separator]').trigger('keydown', { key: 'Escape' })
+  await userEvent.keyboard('{Escape}')
   await pointer('pointerup', -32)
-  expect(guide.getClientRects()).toHaveLength(0)
+  expect(table.find('.z-table__resize-guide').exists()).toBe(false)
   expect(cell.offsetWidth).toBe(184)
+  handle = await openHandle()
   await pointer('pointerdown')
   await table.setProps({ loading: true })
-  expect(guide.getClientRects()).toHaveLength(0)
+  expect(table.find('.z-table__resize-guide').exists()).toBe(false)
   await pointer('pointerup', -32)
   expect(cell.offsetWidth).toBe(184)
   await table.setProps({ loading: false })
+  handle = await openHandle()
   await pointer('pointerdown')
   await pointer('pointermove', -128)
-  expect(guide.getBoundingClientRect().left).toBeCloseTo(edge - 88)
+  expect(guide().getBoundingClientRect().left).toBeCloseTo(edge - 88)
   expect(table.emitted('headerDragend')).toBeUndefined()
   await pointer('pointerup', -128)
-  expect(guide.getClientRects()).toHaveLength(0)
+  expect(guide().getClientRects()).toHaveLength(0)
   const animations = table.get('colgroup').element.getAnimations({ subtree: true })
   expect(animations.length).toBeGreaterThan(0)
   for (const animation of animations) {
@@ -711,27 +722,35 @@ it('拖动时只移动参考线，取消保留原宽，松手后各行同步过�
 })
 
 it('最右端连续调宽时固定操作列贴边，收窄后消除多余滚动范围且手柄始终可用', async () => {
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'name', minWidth: 192 },
+    {
+      key: 'time',
+      label: 'Time',
+      width: 128,
+      resizable: true,
+    },
+    { key: 'actions', kind: 'actions', width: 72 },
+  ], 'ruler-end')
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 360px' },
     props: {
-      columns: [
-        { key: 'name', minWidth: 192 },
-        { key: 'time', width: 128, resizable: true },
-        { key: 'actions', kind: 'actions', width: 72 },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 1, name: 'A' },
       ],
     },
   })
+  await mountColumnSettings(columnOptions.value).openRuler()
   const wrap = table.get<HTMLElement>('.z-scrollbar__wrap').element
   const handle = table.get('[role=separator]')
   const time = table.get<HTMLElement>('th:nth-child(2)').element
   const name = table.get<HTMLElement>('th:first-child').element
   const actions = table.get<HTMLElement>('th:last-child').element
   const checkEdge = () => {
-    const { right, top } = time.getBoundingClientRect()
+    const { right } = time.getBoundingClientRect()
+    const { top } = handle.element.getBoundingClientRect()
     expect(actions.getBoundingClientRect().right).toBeCloseTo(wrap.getBoundingClientRect().right)
     expect(actions.offsetWidth).toBe(72)
     expect(right).toBeCloseTo(actions.getBoundingClientRect().left)
@@ -768,19 +787,26 @@ it('最右端连续调宽时固定操作列贴边，收窄后消除多余滚动�
 })
 
 it('弹性列调宽手柄的当前值随容器和相邻列宽度变化', async () => {
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'count', width: 84, resizable: true },
+    {
+      key: 'name',
+      label: 'Name',
+      minWidth: 96,
+      resizable: true,
+    },
+  ], 'ruler-flex')
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 360px' },
     props: {
-      columns: [
-        { key: 'count', width: 84, resizable: true },
-        { key: 'name', minWidth: 96, resizable: true },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 1, name: 'A', count: 3 },
       ],
     },
   })
+  await mountColumnSettings(columnOptions.value).openRuler()
   const [count, name] = table.findAll('[role=separator]')
   const width = () => Number(name!.attributes('aria-valuenow'))
   await expect.poll(width).toBe(276)
@@ -796,27 +822,29 @@ it('弹性列调宽手柄的当前值随容器和相邻列宽度变化', async (
   expect(width()).toBe(300)
 })
 
-it('双击表头留白或手柄只还原当前列，弹性列重新参与布局且不触发排序', async () => {
+it('双击表头留白不调宽，双击刻度或数字只还原当前列，弹性列重新参与布局且不触发排序', async () => {
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'id', width: 100, resizable: true },
+    {
+      key: 'name',
+      minWidth: 100,
+      resizable: true,
+      sortable: true,
+      label: 'Name',
+    },
+    { key: 'group', minWidth: 100, resizable: true },
+  ], 'ruler-reset')
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 360px' },
     props: {
-      columns: [
-        { key: 'id', width: 100, resizable: true },
-        {
-          key: 'name',
-          minWidth: 100,
-          resizable: true,
-          sortable: true,
-          label: 'Name',
-        },
-        { key: 'group', minWidth: 100, resizable: true },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 1, name: 'A', group: 'B' },
       ],
     },
   })
+  await mountColumnSettings(columnOptions.value).openRuler()
   const [id, name, group] = table.findAll<HTMLElement>('[role=separator]')
   const widths = () => table.findAll('th').map(cell => cell.element.offsetWidth)
   expect(widths()).toEqual([100, 130, 130])
@@ -832,6 +860,8 @@ it('双击表头留白或手柄只还原当前列，弹性列重新参与布局�
   await userEvent.dblClick(header, {
     position: { x: 100, y: header.offsetHeight / 2 },
   })
+  expect(widths()).toEqual([108, 150, 110])
+  await userEvent.dblClick(table.get('.z-table__ruler td:nth-child(2) .z-table__ruler-value').element)
   expect(table.get('col:nth-child(2)').element.getAnimations()).toHaveLength(1)
   await expect.poll(widths).toEqual([108, 142, 110])
   expect(name!.attributes('aria-valuenow')).toBe('142')
@@ -851,10 +881,16 @@ it('双击表头留白或手柄只还原当前列，弹性列重新参与布局�
 
 it('调宽后显隐相邻列时平滑收放，固定列和手动列宽保持不变', async () => {
   const name = { key: 'name', minWidth: 100 }
-  const count = { key: 'count', width: 80, resizable: true }
+  const count = {
+    key: 'count',
+    label: 'Count',
+    width: 80,
+    resizable: true,
+  }
   const group = { key: 'group', width: 90 }
   const actions = { key: 'actions', kind: 'actions' as const, width: 60 }
-  const columns = [name, count, group, actions]
+  const { visibleColumns, columnOptions } = useTableColumns([name, count, group, actions], 'ruler-visibility')
+  const columns = visibleColumns.value
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 360px' },
@@ -887,10 +923,11 @@ it('调宽后显隐相邻列时平滑收放，固定列和手动列宽保持不�
       expect(row.findAll('td').map(cell => cell.element.offsetWidth)).toEqual(widths())
     animations.forEach(animation => animation.finish())
   }
+  await mountColumnSettings(columnOptions.value).openRuler()
   await table.get('[role=separator]').trigger('keydown', { key: 'ArrowRight' })
   expect(widths()).toEqual([122, 88, 90, 60])
   await table.setProps({
-    columns: [name, count, actions],
+    columns: columns.filter(column => column.key !== 'group'),
   })
   await midpoint()
   expect(widths()).toEqual([212, 88, 60])
@@ -941,28 +978,29 @@ it('点击内置复选框只触发选择，取消半选后可直接全选', asyn
 })
 
 it('键盘可选择行和调整列宽，固定列与相邻列保持连续', async () => {
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'checked', type: 'selection', resizable: false },
+    {
+      key: 'id',
+      label: 'ID',
+      fixed: true,
+      width: 108,
+      minWidth: 104,
+    },
+    {
+      key: 'name',
+      label: 'Name',
+      fixed: true,
+      width: 140,
+      resizable: true,
+    },
+  ], 'ruler-fixed')
   const table = mount(Table, {
     attachTo: document.body,
     props: {
       border: true,
       allowDragLastColumn: false,
-      columns: [
-        { key: 'checked', type: 'selection', resizable: false },
-        {
-          key: 'id',
-          label: 'ID',
-          fixed: true,
-          width: 108,
-          minWidth: 104,
-        },
-        {
-          key: 'name',
-          label: 'Name',
-          fixed: true,
-          width: 140,
-          resizable: true,
-        },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 'a', name: 'A' },
         { id: 'b', name: 'B' },
@@ -974,6 +1012,7 @@ it('键盘可选择行和调整列宽，固定列与相邻列保持连续', asyn
   await userEvent.keyboard(' ')
   expect(box.checked).toBe(true)
   expect(table.get<HTMLInputElement>('thead input').element.indeterminate).toBe(true)
+  await mountColumnSettings(columnOptions.value).openRuler()
   expect(table.findAll('[role=separator]')).toHaveLength(1)
   const handle = table.get<HTMLElement>('[role=separator]').element
   handle.focus()
@@ -985,43 +1024,48 @@ it('键盘可选择行和调整列宽，固定列与相邻列保持连续', asyn
 })
 
 it('键盘聚焦调宽手柄和排序按钮时会避开两侧固定列', async () => {
+  const { visibleColumns, columnOptions } = useTableColumns([
+    { key: 'select', type: 'selection' },
+    {
+      key: 'name',
+      width: 270,
+      label: 'Name',
+      sortable: true,
+      resizable: true,
+    },
+    { key: 'description', width: 360 },
+    { key: 'actions', kind: 'actions', width: 80 },
+  ], 'ruler-focus')
   const table = mount(Table, {
     attachTo: document.body,
     attrs: { style: 'width: 360px' },
     props: {
-      columns: [
-        { key: 'select', type: 'selection' },
-        {
-          key: 'name',
-          width: 270,
-          label: 'Name',
-          sortable: true,
-          resizable: true,
-        },
-        { key: 'description', width: 360 },
-        { key: 'actions', kind: 'actions', width: 80 },
-      ],
+      columns: visibleColumns.value,
       data: [
         { id: 1, name: 'Zoe' },
       ],
     },
   })
+  await mountColumnSettings(columnOptions.value).openRuler()
   const viewport = table.get<HTMLElement>('.z-scrollbar__wrap').element
   const sort = table.get('th button').element
   const handle = table.get('[role=separator]').element
   table.get<HTMLInputElement>('thead input').element.focus()
-  await userEvent.keyboard('{Tab}{Tab}')
+  await userEvent.keyboard('{Tab}')
+  expect(document.activeElement).toBe(sort)
+  table.get<HTMLInputElement>('tbody input').element.focus()
+  await userEvent.keyboard('{Tab}')
   expect(document.activeElement).toBe(handle)
   await expect.poll(() => handle.getBoundingClientRect().right)
     .toBeLessThanOrEqual(table.get('th:last-child').element.getBoundingClientRect().left)
   expect(viewport.scrollLeft).toBeGreaterThan(0)
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await userEvent.keyboard('{Shift>}{Tab}{Tab}{/Shift}')
   expect(document.activeElement).toBe(sort)
   await expect.poll(() => sort.getBoundingClientRect().left)
     .toBeGreaterThanOrEqual(table.get('th:first-child').element.getBoundingClientRect().right)
 })
 
-it('点击列名或箭头排序，留白不触发排序，边缘调宽和键盘操作保持独立', async () => {
+it('点击列名或箭头排序，边缘留白不触发排序或调宽，支持键盘操作', async () => {
   applyTheme(document.documentElement, createTheme())
   const table = mount(Table, {
     attachTo: document.body,
@@ -1043,7 +1087,8 @@ it('点击列名或箭头排序，留白不触发排序，边缘调宽和键盘�
   const sort = table.get('th button').element
   const header = table.get('th')
   const { right, top, height, width } = header.element.getBoundingClientRect()
-  expect(document.elementFromPoint(right - 4, top + height / 2)).toBe(table.get('[role=separator]').element)
+  expect(document.elementFromPoint(right - 4, top + height / 2)?.closest('th')).toBe(header.element)
+  expect(header.find('[role=separator]').exists()).toBe(false)
   await userEvent.keyboard('{Tab}')
   if (document.activeElement !== sort)
     await userEvent.keyboard('{Tab}')

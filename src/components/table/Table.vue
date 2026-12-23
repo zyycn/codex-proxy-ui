@@ -43,7 +43,7 @@ const resizeGuide = useTemplateRef<HTMLElement>('resizeGuide')
 const scrollbarRef = useTemplateRef<InstanceType<typeof Scrollbar>>('scrollbar')
 const tableRef = useTemplateRef<HTMLTableElement>('table')
 const resize = useTableResize(props, resizeGuide, tableRef, handleResize)
-const { editing, headerHandles } = resize
+const { editing } = resize
 const { canScrollRight, stickyClass, resizeHandleWidth, resetColumnWidth, updateScroll, afterResize }
   = useTableLayout(props, tableRef, scrollbarRef, resize)
 const computedColumns = resize.columns
@@ -187,15 +187,6 @@ function toggleColumnSort(column: ResolvedTableColumn<Row>) {
   else emit('sortChange', undefined)
 }
 
-function handleHeaderDoubleClick(event: MouseEvent, column: TableColumn<Row>, index: number) {
-  if (!headerHandles.value)
-    return
-  const header = event.currentTarget as HTMLTableCellElement
-  // 留白可能落在表头内边距或内容容器中，排序按钮和插槽控件保留自己的交互。
-  if ((event.target === header || event.target === header.firstElementChild) && resize.canResize(column, index))
-    resetColumnWidth(column.key)
-}
-
 function columnAriaSort(column: ResolvedTableColumn<Row>) {
   const direction = columnSortDirection(column)
   if (direction === 'asc')
@@ -249,7 +240,6 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                   ns.e('header-cell'),
                   ns.is('sortable', !!column.sortable),
                   ns.is('sorted', !!columnSortDirection(column)),
-                  headerHandles && !column.sticky && resize.canResize(column, columnIndex) && 'relative',
                   cellLayoutClasses[columnIndex],
                   column.sticky && 'bg-(--z-table-header-bg)',
                   stickyClass(column, true),
@@ -257,7 +247,6 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                 :style="stickyStyle(column)"
                 scope="col"
                 :aria-sort="columnAriaSort(column)"
-                @dblclick="handleHeaderDoubleClick($event, column, columnIndex)"
               >
                 <div
                   :class="[cellContentClass(column), resize.canResize(column, columnIndex) && 'overflow-clip [overflow-clip-margin:4px]']"
@@ -307,14 +296,6 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
                     </template>
                   </slot>
                 </div>
-                <TableResizeHandle
-                  v-if="headerHandles && resize.canResize(column, columnIndex)"
-                  :resize="resize"
-                  :column="column"
-                  :width="resizeHandleWidth(column, columnIndex)"
-                  :raised="!canScrollRight && computedColumns[columnIndex + 1]?.sticky === 'right'"
-                  @reset="resetColumnWidth(column.key)"
-                />
               </th>
             </tr>
           </thead>
@@ -418,7 +399,7 @@ function sortButtonLabel(column: ResolvedTableColumn<Row>) {
           </tfoot>
         </table>
       </Scrollbar>
-      <div ref="resizeGuide" :class="[ns.e('resize-guide'), ns.is('ruler', editing)]" aria-hidden="true" hidden />
+      <div v-if="editing" ref="resizeGuide" :class="ns.e('resize-guide')" aria-hidden="true" hidden />
       <Popover
         v-if="overflowCell"
         :model-value="true"

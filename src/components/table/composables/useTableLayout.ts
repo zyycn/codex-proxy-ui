@@ -27,10 +27,6 @@ export function useTableLayout<Row extends object>(
   }
 
   watch(() => props.columns.map(column => column.key), resetLayout)
-  watch(() => props.loading, (loading) => {
-    if (loading)
-      resize.cancel()
-  })
   const motion = useTableColumnMotion(table, () => columns.value.map(column => column.key), () => {
     updateLayout()
     revealFocus()
@@ -83,10 +79,12 @@ export function useTableLayout<Row extends object>(
       viewportWidth = wrap.clientWidth
       resetLayout()
     }
-    columns.value.forEach((column, index) => {
-      if (resize.editing.value || (!column.fixedWidth && resize.canResize(column, index)))
-        flexibleWidths[index] = cells[index]?.offsetWidth || column.basisWidth
-    })
+    if (resize.editing.value) {
+      columns.value.forEach((column, index) => {
+        if (!column.fixedWidth)
+          flexibleWidths[index] = cells[index]?.offsetWidth || column.basisWidth
+      })
+    }
     // 调宽或还原末端列时跟随实际表宽，避免手柄滑到右侧固定列下方。
     if (followRight) {
       wrap.scrollLeft = wrap.scrollWidth - wrap.clientWidth

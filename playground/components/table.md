@@ -32,12 +32,6 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 
 点击第一页的表头复选框，只会选中“晨间汇总”。“任务巡检”不可选，但它的 15 条记录仍计入本页合计。翻到第二页再全选，已选数变为 3，合计从 53 变为 38。切换为每页 4 条后，已选数不变，合计变为 91。点击“清空”会取消全部选择
 
-此示例未使用列设置。任务列和记录数列设置了 `resizable: true`，悬停时两条短竖线标出列宽。拖动表头右边缘时，虚线标出目标位置。松开后列宽平滑调整，拖动时按 Esc 可以取消
-
-调宽时优先由右侧弹性列分配余量。调整末列或右侧固定列前的最后一列时，左侧弹性列会参与分配，让表格铺满容器。滚到最右再缩窄时，横向滚动范围随表格一起收缩
-
-双击表头留白或调宽手柄可恢复当前列的默认宽度，其他列手动设置的宽度保持不变。弹性列恢复后会重新分配剩余空间。也可以用 Tab 聚焦手柄，按左右方向键每次调整 8px，按回车恢复默认宽度。调整后的列宽只在当前表格实例中生效
-
 <DemoExample wide>
 
 <ClientOnly>
@@ -64,9 +58,11 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 
 打开列设置，取消勾选状态列，其他列会平滑补上空位。重新勾选时，状态列展开并淡入。名称列始终保留。拖动列名旁的手柄，或聚焦手柄后按上下方向键调整顺序。列表较长时，拖到上边缘或下边缘可自动滚动。刷新后保留列偏好，点击重置恢复初始布局
 
-打开“显示列”，点击“调整列宽”。表体底部的标尺按像素显示各列实际宽度。悬停在蓝色刻度上约一秒可查看操作说明。拖动时数字预览目标宽度，松开后生效。双击刻度或数字还原单列。键盘聚焦刻度后可以按左右方向键微调，按回车还原
+打开右上角的“显示列”，点击“调整列宽”。表体底部的标尺按像素显示各列实际宽度。悬停在蓝色刻度上约一秒可查看操作说明。拖动时虚线和数字预览目标宽度，松开后生效。双击刻度或数字还原单列。用 Tab 聚焦刻度后，按左右方向键每次调整 8px，按回车还原
 
 点击原来“显示列”位置的勾号，在当前浏览器中保存手动调整的列宽。双击还原单列后也需要点击勾号确认。按 Esc 放弃本次调整，回到进入标尺前的布局
+
+调宽时优先由右侧弹性列分配余量。调整末列或右侧固定列前的最后一列时，左侧弹性列会参与分配，让表格铺满容器。滚到最右再缩窄时，横向滚动范围随表格一起收缩
 
 系统开启减少动态效果时，调整列宽、还原宽度、显隐和换列都会直接完成
 
@@ -96,7 +92,7 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 
 设置 `hideable: false` 可保留必要列。选择列不出现在设置列表中。列名右侧的锁图标表示位置固定，不能拖动
 
-将同一次 `useTableColumns` 返回的 `visibleColumns` 传入表格，`columnOptions` 传入列设置。存在可调宽的可见列时，列设置面板会提供标尺入口，表头不再显示调宽手柄。标尺位于表格最下方，与表格同步横向滚动。有合计时，合计显示在标尺上方。表格总高度和分页位置保持不变
+将同一次 `useTableColumns` 返回的 `visibleColumns` 传入表格，`columnOptions` 传入列设置。存在可调宽的可见列时，列设置面板会提供“调整列宽”入口。只能通过标尺调整列宽，表头不提供调宽手柄。标尺位于表格最下方，与表格同步横向滚动。有合计时，合计显示在标尺上方。表格总高度和分页位置保持不变
 
 存在数据列时，至少保留一个可见数据列。选择、展开、序号和操作列不计入数据列。有拖动手柄的列仍可调整顺序
 
@@ -106,8 +102,8 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 
 | 属性                                           | 说明                                                                     | 类型                                           | 默认值       |
 | ---------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | ------------ |
-| `border`                                       | 用圆角底色和留白区分表体单元格，默认允许调整列宽                         | boolean                                        | false        |
-| `allow-drag-last-column`                       | 允许调整最后一列                                                         | boolean                                        | true         |
+| `border`                                       | 用圆角底色和留白区分表体单元格，标尺默认允许调宽                         | boolean                                        | false        |
+| `allow-drag-last-column`                       | 允许用标尺调整最后一列                                                   | boolean                                        | true         |
 | `select-on-indeterminate`                      | 点击半选的表头时全选本页可选行，关闭后取消本页选择                       | boolean                                        | true         |
 | `cell-class-name`                              | 单元格类名或接收单元格上下文的函数                                       | string 或函数                                  | —            |
 | `cell-style`                                   | 单元格样式对象或接收单元格上下文的函数                                   | CSSProperties 或函数                           | —            |
@@ -145,8 +141,8 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 
 - `type` 支持 `default`、`index` 和 `selection`。选择列的 `label` 与 `formatter` 可设置表头与每行复选框的无障碍名称
 - `selectable(row, index)` 返回 `false` 时禁选该行。选择列的 `reserveSelection` 默认关闭
-- `resizable` 默认跟随表格的 `border`。设为 `true` 可单独开启该列调宽，设为 `false` 可禁用该列调宽。`allow-drag-last-column` 为 `false` 时，最后一列始终不可调宽
-- 未使用 `useTableColumns` 时，调整后的列宽只在当前表格实例中生效。可调宽的列会裁剪超出单元格边界的内容
+- `resizable` 控制该列能否在标尺上调宽，默认跟随表格的 `border`。设为 `true` 允许调宽，设为 `false` 禁止调宽。`allow-drag-last-column` 为 `false` 时，最后一列始终不可调宽
+- 未接入[列设置](#columns)时，单独设置 `resizable` 或 `border` 不会开启列宽调整。可调宽的列会裁剪超出单元格边界的内容
 - `width` 和 `minWidth` 分别设置列宽和最小列宽，单位为像素。需要让弹性列可以缩窄时，用 `size` 指定初始尺寸，用 `minWidth` 限制最小宽度
 - `fixed` 设为 `true` 或 `'left'` 时固定在左侧，设为 `'right'` 时固定在右侧，设为 `false` 时取消固定
 - `formatter(value, row)` 返回单元格显示的内容
@@ -164,7 +160,7 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 | `select-all` / `selection-change` | `selection`                         | 表头切换全选或所选集合变化                     |
 | `cell-click` / `cell-dblclick`    | `row, column, cell, event`          | 单击或双击单元格                               |
 | `row-click` / `row-dblclick`      | `row, column, event`                | 单击或双击行                                   |
-| `header-dragend`                  | `newWidth, oldWidth, column, event` | 列宽调整结束，传出新旧宽度、列和指针或键盘事件 |
+| `header-dragend`                  | `newWidth, oldWidth, column, event` | 标尺调宽结束，传出新旧宽度、列和指针或键盘事件 |
 
 ### 插槽
 
@@ -215,7 +211,7 @@ import TableToolsDemo from '../examples/TableToolsDemo.vue'
 | `.z-table__table`、`.z-table__header`、`.z-table__body`                                   | 原生 `table`、表头 `thead`、表体 `tbody`                   |
 | `.z-table__header-cell`                                                                   | 表头单元格 `th`                                            |
 | `.z-table__header-cell.is-sortable`、`.z-table__header-cell.is-sorted`                    | 可排序的表头、当前排序列的表头                             |
-| `.z-table__sort`、`.z-table__resize-handle`                                               | 排序按钮、列宽调节手柄                                     |
+| `.z-table__sort`、`.z-table__resize-handle`                                               | 排序按钮、标尺调宽手柄                                     |
 | `.z-table__resize-guide`                                                                  | 拖动列宽时显示的参考线                                     |
 | `.z-table__ruler`、`.z-table__ruler-cell`、`.z-table__ruler-value`                        | 底部标尺、刻度所在单元格和宽度读数                         |
 | `.z-table__row`、`.z-table__row.is-selected`                                              | 数据行 `tr`、已选中的数据行。保留 `row-class-name`         |

@@ -8,14 +8,13 @@ export const columnHintDelay = 1000
 const rulerKey = Symbol('table-column-ruler')
 
 interface ColumnRuler {
-  connected: boolean
   widths: Ref<Map<string, number>>
   start?: () => void
   finish?: (save: boolean) => void
 }
 
 export function createColumnRuler(widths: ColumnRuler['widths']) {
-  const ruler = shallowReactive<ColumnRuler>({ connected: false, widths })
+  const ruler = shallowReactive<ColumnRuler>({ widths })
   return <T extends object>(item: T): T => Object.assign(item, { [rulerKey]: ruler })
 }
 

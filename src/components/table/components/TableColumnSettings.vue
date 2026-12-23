@@ -38,13 +38,7 @@ const ruler = computed(() => columnRuler(props.options[0]))
 const editing = computed(() => !!ruler.value?.finish)
 
 watch(ruler, (editor, _, onCleanup) => {
-  if (!editor)
-    return
-  editor.connected = true
-  onCleanup(() => {
-    editor.finish?.(false)
-    editor.connected = false
-  })
+  onCleanup(() => editor?.finish?.(false))
 }, { immediate: true })
 
 async function toggleRuler(save = true) {

@@ -45,45 +45,6 @@
   @apply inline-flex max-w-full touch-manipulation items-center gap-1 border-0 bg-transparent p-0 text-inherit transition-colors duration-z-fast ease-z-standard hover:text-z-text focus-visible:text-z-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current;
 }
 
-/* 两端标出当前列的范围，左端仅作提示，不覆盖相邻列的调宽区域。 */
-.z-table__header-cell:has(> .z-table__resize-handle) {
-  &::before {
-    @apply pointer-events-none absolute inset-s-0 top-1/2 -translate-y-1/2;
-  }
-  @media (hover: hover) {
-    &:hover {
-      --table-resize-hint: 0.5;
-    }
-  }
-  &:has(> .z-table__resize-handle:focus-visible) {
-    --table-resize-hint: 0.5;
-  }
-}
-
-.z-table__header-cell:has(> .z-table__resize-handle)::before,
-.z-table__resize-handle::after {
-  content: '';
-  opacity: var(--table-resize-hint, 0);
-  @apply h-4 w-0.5 rounded-full bg-z-primary transition-opacity duration-z-fast ease-z-standard motion-reduce:transition-none;
-}
-
-.z-table__resize-handle {
-  @apply absolute inset-y-0 -inset-e-2 z-1 grid w-4 cursor-col-resize touch-none place-items-center select-none focus-visible:outline-none;
-  :is(th, td):last-child > & {
-    @apply inset-e-0 w-2.5 justify-items-end;
-  }
-  &:hover:not(:active)::after,
-  &:focus-visible::after {
-    @apply opacity-100;
-  }
-  &:active::after {
-    @apply opacity-0 transition-none;
-  }
-  &:focus-visible::after {
-    @apply h-5 bg-z-primary outline-2 outline-offset-1 outline-z-primary-border;
-  }
-}
-
 .z-table__ruler {
   @apply h-(--table-ruler-height) select-none;
 }
@@ -103,21 +64,26 @@
   & .z-table__ruler-value.is-active {
     @apply text-z-primary-text;
   }
-  & > .z-table__resize-handle {
-    @apply -inset-e-3 w-6;
-    &::after {
-      @apply h-5 w-1 opacity-65;
-    }
-    &:hover::after,
-    &:focus-visible::after {
-      @apply opacity-100;
-    }
-    &:active::after {
-      @apply opacity-0;
-    }
+}
+
+.z-table__resize-handle {
+  @apply absolute inset-y-0 -inset-e-3 z-1 grid w-6 cursor-col-resize touch-none place-items-center select-none focus-visible:outline-none;
+  .z-table__ruler-cell:last-child > & {
+    @apply inset-e-0 w-5 justify-items-end;
   }
-  &:last-child > .z-table__resize-handle {
-    @apply inset-e-0 w-5;
+  &::after {
+    content: '';
+    @apply h-5 w-1 rounded-full bg-z-primary opacity-65 transition-opacity duration-z-fast ease-z-standard motion-reduce:transition-none;
+  }
+  &:hover::after,
+  &:focus-visible::after {
+    @apply opacity-100;
+  }
+  &:focus-visible::after {
+    @apply outline-2 outline-offset-1 outline-z-primary-border;
+  }
+  &:active::after {
+    @apply opacity-0 transition-none;
   }
 }
 
@@ -133,16 +99,10 @@
     @apply absolute left-0 -translate-x-1/2;
   }
   &::before {
-    @apply top-[calc(var(--table-header-height)/2)] h-5 w-full -translate-y-1/2 rounded-full bg-z-primary;
+    @apply bottom-3 h-5 w-1 rounded-full bg-z-primary;
   }
   &::after {
-    @apply top-(--table-header-height) bottom-0 border-l-2 border-dashed border-z-split;
-  }
-  &.is-ruler::before {
-    @apply top-auto bottom-3 w-1 translate-y-0;
-  }
-  &.is-ruler::after {
-    @apply bottom-10;
+    @apply top-(--table-header-height) bottom-10 border-l-2 border-dashed border-z-split;
   }
 }
 
