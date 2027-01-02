@@ -8,11 +8,13 @@ import { useComponentSize } from '../../shared/composables/useComponentSize'
 import { useFormDisabled } from '../../shared/composables/useFormDisabled'
 import { useFormField } from '../../shared/composables/useFormField'
 import { useNamespace } from '../../shared/composables/useNamespace'
-import { useSortableList } from '../../shared/composables/useSortableList'
 import { clearButtonClass, getInputClasses, inputPlaceholderClass, inputTagClass } from '../../shared/styles/input'
 import { isComposingKey } from '../../shared/utils/keyboard'
 import Tag from '../tag/Tag.vue'
+import Tooltip from '../tooltip/Tooltip.vue'
 import { useTagFit } from './composables/useTagFit'
+import { useTagSort } from './composables/useTagSort'
+import { useTagSwap } from './composables/useTagSwap'
 
 defineOptions({ inheritAttrs: false })
 
@@ -64,38 +66,67 @@ const tagSize = computed(() => componentSize.value === 'small'
   ? 'small'
   : 'default')
 const list = useTemplateRef<HTMLElement>('list')
+const overflow = useTemplateRef<{ show: () => void, open: boolean, updatePosition: () => void }>('overflow')
+const overflowList = useTemplateRef<HTMLElement>('overflowList')
 const samples = useTemplateRef<HTMLElement>('samples')
 const candidates = computed(() => props.collapseTags
   ? model.value.slice(0, Math.max(1, props.maxCollapseTags ?? model.value.length))
   : [])
 const fit = useTagFit(list, samples, candidates, () => model.value.length)
+// 没有完整标签能放下时，保留首项并截断文字，余下项才计入 +N。
+const truncateFirst = computed(() => candidates.value.length > 0 && fit.value === 0)
 const visible = computed(() => props.collapseTags
-  ? candidates.value.slice(0, fit.value)
+  ? candidates.value.slice(0, Math.max(1, fit.value))
   : model.value)
 // 松手时让位动画可能还在进行。按标签和同名出现次序复用节点，避免位移动画换到其他标签上。
 const dragKeys = computed(() => {
   const counts = new Map<string, number>()
-  return visible.value.map((label) => {
+  return model.value.map((label) => {
     const count = (counts.get(label) ?? 0) + 1
     counts.set(label, count)
     return `${count}:${label}`
   })
 })
 const hidden = computed(() => model.value.slice(visible.value.length).map((label, i) => ({ label, value: visible.value.length + i })))
-const canDrag = computed(() => props.draggable && editable.value && visible.value.length > 1)
-const { sortable } = useSortableList(() => canDrag.value ? list.value : null, () => model.value, {
-  draggable: '[data-input-tag]',
-  filter: 'button,input',
-  preventOnFilter: false,
-  ghostClass: 'opacity-40',
-  onMove: event => event.related.hasAttribute('data-input-tag'),
-  onReorder(tags, oldIndex, newIndex) {
+const canDrag = computed(() => props.draggable && editable.value && model.value.length > 1)
+const { sortable, panelSortable, move, dragging, source, target } = useTagSort({
+  list,
+  panel: overflowList,
+  model,
+  visible: () => visible.value.length,
+  enabled: () => canDrag.value,
+  expandable: () => Boolean(props.collapseTagsTooltip && hidden.value.length),
+  expand: () => overflow.value?.show(),
+  reorder(tags, oldIndex, newIndex) {
     update(tags)
     void nextTick(() => emit('dragTag', oldIndex, newIndex, oldIndex < newIndex
       ? 'after'
       : 'before'))
   },
 })
+
+const layer = useTemplateRef<HTMLElement>('layer')
+const { moving, zIndex, labelAt, dragClass } = useTagSwap({
+  list,
+  layer,
+  source,
+  target,
+  model,
+  updatePosition: () => overflow.value?.updatePosition(),
+})
+
+async function moveInPanel(index: number, offset: -1 | 1) {
+  const to = index + offset
+  if (!canDrag.value || to < 0 || to >= model.value.length)
+    return
+  move(index, to)
+  await nextTick()
+  const handle = overflowList.value?.children[Math.max(0, to - visible.value.length)]?.querySelector<HTMLButtonElement>('[data-tag-handle]')
+  if (handle)
+    handle.focus()
+  else
+    focus()
+}
 
 function focus() {
   input.value?.focus()
@@ -192,24 +223,38 @@ defineExpose({ focus, commit, clear })
     @focusout="handleFocus"
   >
     <span v-if="$slots.prefix" :class="ns.e('prefix')"><slot name="prefix" /></span>
-    <div ref="list" :class="[ns.e('list'), collapseTags ? 'flex-nowrap' : 'flex-wrap']">
+    <div ref="list" :class="[ns.e('list'), collapseTags && !truncateFirst ? 'flex-nowrap' : 'flex-wrap']">
       <Tag
         v-for="(tag, index) in visible"
         :key="draggable ? dragKeys[index] : index"
         data-input-tag
-        :class="[ns.e('tag'), inputTagClass, collapseTags && 'shrink-0 whitespace-nowrap', sortable && 'cursor-grab select-none active:cursor-grabbing']"
+        :data-tag-index="index"
+        :class="[
+          ns.e('tag'), inputTagClass,
+          collapseTags && (truncateFirst ? 'flex-[1_1_3.75rem]' : !dragging && 'shrink-0 whitespace-nowrap'),
+          dragClass(index),
+          sortable && 'cursor-grab select-none active:cursor-grabbing',
+        ]"
         :size="tagSize"
         :closable="editable"
         :disabled="disabled"
         @close="remove(index)"
       >
-        {{ tag }}
+        <Tooltip v-if="truncateFirst && collapseTagsTooltip && !disabled && !dragging" :disabled="overflow?.open" :content="tag" :trigger="['hover', 'focus']">
+          <span tabindex="0" class="block truncate">{{ tag }}</span>
+        </Tooltip>
+        <span v-else-if="truncateFirst || dragging" class="block truncate">{{ labelAt(index, tag) }}</span>
+        <template v-else>
+          {{ tag }}
+        </template>
       </Tag>
       <TagOverflow
         v-if="hidden.length"
+        ref="overflow"
         :items="hidden"
         :size="tagSize"
         :tooltip="collapseTagsTooltip"
+        :trigger="dragging ? 'click' : undefined"
         :disabled="disabled"
         :readonly="readonly"
         :teleported="false"
@@ -217,14 +262,41 @@ defineExpose({ focus, commit, clear })
         :panel-label="locale.input.remainingTags ?? locale.select.remaining"
         @remove="remove($event, false)"
         @focus-control="focus"
-      />
+      >
+        <template v-if="canDrag" #default="{ remove: removeFromPanel }">
+          <div ref="overflowList" class="flex flex-col gap-1">
+            <Tag
+              v-for="{ label: tag, value: index } in hidden"
+              :key="dragKeys[index]"
+              :data-tag-index="index"
+              :class="[ns.e('tag'), inputTagClass, dragClass(index)]"
+              class="w-full"
+              :size="tagSize"
+              closable
+              @close="removeFromPanel(index, $event)"
+            >
+              <button
+                type="button"
+                data-tag-handle
+                aria-keyshortcuts="ArrowUp ArrowDown"
+                class="block w-full touch-none rounded-z border-0 bg-transparent p-0 text-left text-inherit select-none focus-visible:ring-2 focus-visible:ring-z-control-outline"
+                :class="panelSortable && 'cursor-grab active:cursor-grabbing'"
+                @keydown.up.stop.prevent="moveInPanel(index, -1)"
+                @keydown.down.stop.prevent="moveInPanel(index, 1)"
+              >
+                <span class="block max-w-56 wrap-anywhere">{{ labelAt(index, tag) }}</span>
+              </button>
+            </Tag>
+          </div>
+        </template>
+      </TagOverflow>
       <input
         v-bind="controlAttrs"
         :id="controlId"
         ref="input"
         v-model="draft"
         type="text"
-        :class="[ns.e('field'), inputPlaceholderClass]"
+        :class="[ns.e('field'), inputPlaceholderClass, truncateFirst && 'max-w-[5ch] basis-[1ch]']"
         :disabled="disabled"
         :readonly="readonly || full"
         :required="required && !model.length"
@@ -251,6 +323,13 @@ defineExpose({ focus, commit, clear })
         <span class="w-[5ch]" />
       </div>
     </div>
+    <Teleport v-if="moving" to="body">
+      <div ref="layer" inert aria-hidden="true" class="pointer-events-none fixed inset-0" :style="{ zIndex }">
+        <Tag :size="tagSize" :class="inputTagClass" class="absolute top-0 left-0" closable>
+          <span :class="moving.index < visible.length ? 'block truncate' : 'block max-w-56 wrap-anywhere'">{{ moving.label }}</span>
+        </Tag>
+      </div>
+    </Teleport>
     <span v-if="$slots.suffix" :class="ns.e('suffix')"><slot name="suffix" /></span>
     <button
       v-if="clearable && editable && (model.length || draft)"

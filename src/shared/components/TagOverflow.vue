@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="Value extends string | number">
 import type { StyleValue } from 'vue'
+import type { PopoverExpose, PopoverTrigger } from '../../components/popover/types'
 import type { TagProps } from '../../components/tag/types'
 import type { ComponentClass } from '../types'
 import { useEventListener } from '@vueuse/core'
@@ -14,6 +15,7 @@ const props = withDefaults(defineProps<{
   items: { value: Value, label: string, disabled?: boolean }[]
   size: 'small' | 'default'
   tooltip: boolean
+  trigger?: PopoverTrigger
   tagType?: TagProps['type']
   tagEffect?: TagProps['effect']
   maxHeight?: string | number
@@ -39,7 +41,8 @@ const tagProps = computed(() => ({
 }))
 const ns = useNamespace('tag-overflow')
 const open = ref(false)
-const trigger = ref<HTMLButtonElement | null>(null)
+const popover = ref<PopoverExpose | null>(null)
+const triggerButton = ref<HTMLButtonElement | null>(null)
 const panelId = useId()
 const panel = ref<HTMLElement | null>(null)
 async function remove(value: Value, event: MouseEvent) {
@@ -49,14 +52,24 @@ async function remove(value: Value, event: MouseEvent) {
   if (returnFocus || event.detail === 0) {
     await nextTick()
     if (open.value && props.items.length)
-      trigger.value?.focus()
+      triggerButton.value?.focus()
     else emit('focusControl')
   }
 }
+function show() {
+  if (!props.disabled && !props.blocked && props.tooltip && props.items.length)
+    open.value = true
+}
+defineExpose({
+  show,
+  open,
+  updatePosition: () => popover.value?.updatePosition(),
+})
+
 async function focusHidden() {
-  if (props.disabled || props.blocked)
+  show()
+  if (!open.value)
     return
-  open.value = true
   await nextTick()
   const target = panel.value?.querySelector<HTMLButtonElement>('button') ?? panel.value
   target?.focus()
@@ -87,8 +100,9 @@ watch(() => [
 <template>
   <Popover
     v-if="items.length && tooltip"
+    ref="popover"
     v-model="open"
-    :trigger="['hover', 'click']"
+    :trigger="trigger ?? ['hover', 'click']"
     placement="bottom"
     :disabled="disabled || blocked"
     :teleported="teleported"
@@ -100,7 +114,7 @@ watch(() => [
   >
     <template #reference>
       <button
-        ref="trigger"
+        ref="triggerButton"
         :class="ns.e('trigger')"
         type="button"
         :disabled="disabled"
@@ -120,19 +134,21 @@ watch(() => [
     </template>
     <div :id="panelId" ref="panel" role="dialog" tabindex="-1" :aria-label="panelLabel" :class="ns.e('panel')">
       <Scrollbar :max-height="maxHeight ?? '12rem'">
-        <div class="flex flex-wrap gap-1">
-          <Tag
-            v-for="option in items"
-            :key="option.value"
-            v-bind="tagProps"
-            :class="ns.e('tag')"
-            :closable="!disabled && !readonly && !option.disabled"
-            :close-label="closeLabel?.(option.label)"
-            @close="remove(option.value, $event)"
-          >
-            <span class="block max-w-56 wrap-anywhere">{{ option.label }}</span>
-          </Tag>
-        </div>
+        <slot :remove="remove">
+          <div class="flex flex-wrap gap-1">
+            <Tag
+              v-for="option in items"
+              :key="option.value"
+              v-bind="tagProps"
+              :class="ns.e('tag')"
+              :closable="!disabled && !readonly && !option.disabled"
+              :close-label="closeLabel?.(option.label)"
+              @close="remove(option.value, $event)"
+            >
+              <span class="block max-w-56 wrap-anywhere">{{ option.label }}</span>
+            </Tag>
+          </div>
+        </slot>
       </Scrollbar>
     </div>
   </Popover>

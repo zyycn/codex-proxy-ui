@@ -34,7 +34,9 @@ import InputTagLimitDemo from '../examples/InputTagLimitDemo.vue'
 
 ## 折叠标签 {#collapse-tags}
 
-开启 `collapse-tags` 后，放不下的标签会收进 `+N`。拖动滑块缩窄输入框，打开 `+N` 浮层即可查看和移除隐藏项。设置 `max-collapse-tags` 可以进一步限制可见数量，折叠不会改变绑定数组
+开启 `collapse-tags` 后，首个标签始终可见，放不下时用省略号截断，后续放不下的标签收进 `+N`。拖动滑块缩窄输入框，悬停或聚焦截断的文字可查看全文，打开 `+N` 浮层可查看和移除隐藏项。设置 `max-collapse-tags` 可以进一步限制可见数量，折叠不会改变绑定数组
+
+同时开启 `draggable` 和 `collapse-tags-tooltip` 后，浮层只列出隐藏的标签。把隐藏项拖到输入框中的标签上，目标标签会滑动让位，松手后两者交换位置。松手前移开，标签会滑回原位。从输入框开始拖动时浮层自动打开，也能反向交换。在同一区域内拖动会按落点重新排序。用键盘打开 `+N` 后，聚焦标签文字并按上下方向键，可以沿完整列表逐项移动
 
 <DemoExample>
 
@@ -116,10 +118,10 @@ import InputTagLimitDemo from '../examples/InputTagLimitDemo.vue'
 | `size`                  | 尺寸                           | `'small' \| 'default' \| 'large'` | `'default'` |
 | `max`                   | 最多可添加的标签数             | `number`                          | 不限        |
 | `trigger`               | 确认标签的按键                 | `'Enter' \| 'Space'`              | `'Enter'`   |
-| `collapse-tags`         | 将一行放不下的标签折叠为 +N    | `boolean`                         | `false`     |
+| `collapse-tags`         | 保留首项，后续溢出项折叠为 +N  | `boolean`                         | `false`     |
 | `max-collapse-tags`     | 限制可见数量，空间不足时可更少 | `number`                          | 按宽度      |
-| `collapse-tags-tooltip` | 展开浮层查看或移除隐藏项       | `boolean`                         | `false`     |
-| `draggable`             | 可拖动可见标签改变顺序         | `boolean`                         | `false`     |
+| `collapse-tags-tooltip` | 查看首项全文，查看或移除隐藏项 | `boolean`                         | `false`     |
+| `draggable`             | 拖动排序，也可与浮层标签交换   | `boolean`                         | `false`     |
 | `save-on-blur`          | 离开控件时确认草稿             | `boolean`                         | `true`      |
 | `clearable`             | 提供清空按钮                   | `boolean`                         | `false`     |
 | `disabled / readonly`   | 禁用或只读                     | `boolean`                         | `false`     |
@@ -128,15 +130,15 @@ import InputTagLimitDemo from '../examples/InputTagLimitDemo.vue'
 
 ### 事件
 
-| 事件                | 参数                           | 说明                                                |
-| ------------------- | ------------------------------ | --------------------------------------------------- |
-| `update:modelValue` | `tags: string[]`               | 请求更新标签列表                                    |
-| `change`            | `tags: string[]`               | 用户添加、删除、清空或重排标签                      |
-| `add-tag`           | `tag: string`                  | 添加标签                                            |
-| `remove-tag`        | `tag: string, index: number`   | 删除标签                                            |
-| `drag-tag`          | `oldIndex, newIndex, position` | 拖动排序，索引从 0 开始，位置为 `before` 或 `after` |
-| `clear`             | 无                             | 清空标签和草稿                                      |
-| `focus / blur`      | `event: FocusEvent`            | 控件获得或失去焦点                                  |
+| 事件                | 参数                           | 说明                                                        |
+| ------------------- | ------------------------------ | ----------------------------------------------------------- |
+| `update:modelValue` | `tags: string[]`               | 请求更新标签列表                                            |
+| `change`            | `tags: string[]`               | 用户添加、删除、清空或重排标签                              |
+| `add-tag`           | `tag: string`                  | 添加标签                                                    |
+| `remove-tag`        | `tag: string, index: number`   | 删除标签                                                    |
+| `drag-tag`          | `oldIndex, newIndex, position` | 排序使用完整数组索引，从 0 开始，位置为 `before` 或 `after` |
+| `clear`             | 无                             | 清空标签和草稿                                              |
+| `focus / blur`      | `event: FocusEvent`            | 控件获得或失去焦点                                          |
 
 ### 插槽
 
